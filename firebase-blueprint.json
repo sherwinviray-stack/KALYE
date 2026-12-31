@@ -1,0 +1,298 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "Registered staff profile and shop role assignment. PII fields stored under /employees/{employeeId}/private/info when split.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authUid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "employee"] },
+        "position": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shopLocation": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hourlyRate": { "type": "number" },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "fullName", "role", "position", "shopLocation", "active"]
+    },
+    "EmployeePrivate": {
+      "title": "EmployeePrivate",
+      "description": "Isolated PII document for an employee (email, phone, emergency contact).",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["email"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "grantedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["email"]
+    },
+    "PayrollCutoff": {
+      "title": "PayrollCutoff",
+      "description": "Configured payroll cutoff date range (e.g., 1st-15th or 16th-end of month).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "dailyOvertimeThreshold": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "label", "startDate", "endDate", "status", "dailyOvertimeThreshold"]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "Scheduled working shift linking assigned employees, location, and payroll cutoff.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "startTime": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "endTime": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "shopLocation": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cutoffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "assignedEmployeeIds": { "type": "array", "description": "Bounded <= 20 assigned employee IDs" },
+        "handoverInstructions": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["scheduled", "active", "closed"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "date", "name", "startTime", "endTime", "shopLocation", "cutoffId", "assignedEmployeeIds", "status"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Centralized clock-in and clock-out log for one employee on one shift (no inline photo bytes).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shiftId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cutoffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "scheduledStart": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "scheduledEnd": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "clockInAt": { "type": "string", "maxLength": 40 },
+        "clockOutAt": { "type": "string", "maxLength": 40 },
+        "clockInPhotoCaptured": { "type": "boolean" },
+        "clockOutPhotoCaptured": { "type": "boolean" },
+        "clockInCaptureSource": { "type": "string", "enum": ["camera", "upload", "none"] },
+        "clockOutCaptureSource": { "type": "string", "enum": ["camera", "upload", "none"] },
+        "totalHours": { "type": "number" },
+        "lateMinutes": { "type": "number" },
+        "overtimeHours": { "type": "number" },
+        "status": { "type": "string", "enum": ["clocked_in", "completed", "incomplete", "absent"] }
+      },
+      "required": ["id", "shiftId", "cutoffId", "employeeId", "ownerUid", "date", "scheduledStart", "scheduledEnd", "totalHours", "lateMinutes", "overtimeHours", "status"]
+    },
+    "AttendancePhoto": {
+      "title": "AttendancePhoto",
+      "description": "Write-once compressed photo verification thumbnail isolated from list queries.",
+      "type": "object",
+      "properties": {
+        "attendanceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["clock_in", "clock_out"] },
+        "dataUrl": { "type": "string", "maxLength": 90000 },
+        "capturedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["attendanceId", "ownerUid", "kind", "dataUrl", "capturedAt"]
+    },
+    "CashRegister": {
+      "title": "CashRegister",
+      "description": "Per-shift cash register reconciliation document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shiftId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "startingCash": { "type": "number" },
+        "setBy": { "type": "string", "maxLength": 120 },
+        "acknowledged": { "type": "boolean" },
+        "acknowledgedBy": { "type": "string", "maxLength": 120 },
+        "acknowledgedByUid": { "type": "string", "maxLength": 128 },
+        "acknowledgedAt": { "type": "string", "maxLength": 40 },
+        "actualEndingCash": { "type": "number" },
+        "expectedEndingCash": { "type": "number" },
+        "variance": { "type": "number" },
+        "discrepancyReason": { "type": "string", "maxLength": 1000 },
+        "countedBy": { "type": "string", "maxLength": 120 },
+        "countedAt": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending_ack", "open", "submitted", "audited"] }
+      },
+      "required": ["id", "shiftId", "date", "startingCash", "acknowledged", "expectedEndingCash", "variance", "status"]
+    },
+    "CashTransaction": {
+      "title": "CashTransaction",
+      "description": "Subcollection entry for individual cash inflows or expenses within a shift register.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["in", "out"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "amount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 500 },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "recordedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "type", "category", "amount", "recordedBy", "recordedByUid", "createdAt"]
+    },
+    "ShiftTask": {
+      "title": "ShiftTask",
+      "description": "Operational task assigned to a specific shift and optionally an individual employee.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shiftId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "instructions": { "type": "string", "maxLength": 1000 },
+        "phase": { "type": "string", "enum": ["opening", "during", "closing"] },
+        "priority": { "type": "string", "enum": ["normal", "high", "urgent"] },
+        "assignedTo": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "deadline": { "type": "string", "maxLength": 20 },
+        "proofRequired": { "type": "boolean" },
+        "proofNote": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "completed", "not_completed"] },
+        "employeeNote": { "type": "string", "maxLength": 800 },
+        "completedBy": { "type": "string", "maxLength": 120 },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "carriedOverFromShiftId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "shiftId", "title", "priority", "assignedTo", "proofRequired", "status"]
+    },
+    "PurchaseItem": {
+      "title": "PurchaseItem",
+      "description": "Online or in-store purchasing requirement linked to shop operations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["online", "in_store"] },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "quantity": { "type": "number" },
+        "estimatedPrice": { "type": "number" },
+        "purchaseLink": { "type": "string", "maxLength": 500 },
+        "assignedEmployeeId": { "type": "string", "maxLength": 128 },
+        "shiftId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "ordered", "delivered", "purchased", "not_available"] },
+        "receiptRef": { "type": "string", "maxLength": 300 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "channel", "productName", "quantity", "estimatedPrice", "status"]
+    },
+    "ClosingReport": {
+      "title": "ClosingReport",
+      "description": "End-of-shift handover and reconciliation report submitted before closing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shiftId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "submittedBy": { "type": "string", "maxLength": 120 },
+        "submittedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "submittedAt": { "type": "string", "maxLength": 40 },
+        "completedTaskCount": { "type": "number" },
+        "pendingTaskCount": { "type": "number" },
+        "onlineUpdatesSummary": { "type": "string", "maxLength": 1000 },
+        "inStoreUpdatesSummary": { "type": "string", "maxLength": 1000 },
+        "startingCash": { "type": "number" },
+        "totalCashIn": { "type": "number" },
+        "totalCashOut": { "type": "number" },
+        "actualEndingCash": { "type": "number" },
+        "variance": { "type": "number" },
+        "discrepancyReason": { "type": "string", "maxLength": 1000 },
+        "handoverNotes": { "type": "string", "maxLength": 2000 },
+        "approvalStatus": { "type": "string", "enum": ["pending_review", "approved", "flagged"] },
+        "reviewedBy": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "shiftId", "date", "submittedBy", "submittedByUid", "submittedAt", "startingCash", "actualEndingCash", "variance", "approvalStatus"]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Audit log of automatic schedule notification emails dispatched or queued.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "recipientEmail": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "deliveryMode": { "type": "string", "enum": ["smtp_sent", "queued_local"] },
+        "shiftId": { "type": "string", "maxLength": 128 },
+        "sentAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "recipientEmail", "subject", "body", "deliveryMode", "sentAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role allowlist keyed by Auth UID."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Non-PII staff directory visible to signed-in employees."
+    },
+    "/employees/{employeeId}/private/info": {
+      "schema": { "$ref": "#/entities/EmployeePrivate" },
+      "description": "Isolated PII (email, phone) restricted to owner or admin."
+    },
+    "/cutoffs/{cutoffId}": {
+      "schema": { "$ref": "#/entities/PayrollCutoff" },
+      "description": "Payroll cutoff period configurations."
+    },
+    "/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/Shift" },
+      "description": "Weekly scheduled shifts with assigned coworker IDs."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Photo-verified clock-in and clock-out logs."
+    },
+    "/attendancePhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/AttendancePhoto" },
+      "description": "Write-once compressed clock-in/out photo thumbnails."
+    },
+    "/cashRegisters/{registerId}": {
+      "schema": { "$ref": "#/entities/CashRegister" },
+      "description": "Per-shift starting and closing cash register state."
+    },
+    "/cashRegisters/{registerId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/CashTransaction" },
+      "description": "Individual cash inflows and expenses inside a shift register."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ShiftTask" },
+      "description": "Shift operational tasks and handover carry-overs."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PurchaseItem" },
+      "description": "Online and in-store purchasing requirements."
+    },
+    "/closingReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ClosingReport" },
+      "description": "Submitted end-of-shift closing and handover reports."
+    },
+    "/emailLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Automatic schedule notification email log."
+    }
+  }
+}

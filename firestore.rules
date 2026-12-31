@@ -1,0 +1,396 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'aginsberg1950@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeStr(t) {
+      return t is string && t.size() == 5 && t.matches('^\\d{2}:\\d{2}$');
+    }
+
+    // Validation Blueprints
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['id', 'fullName', 'role', 'position', 'shopLocation', 'active'])
+        && data.keys().hasOnly(['id', 'authUid', 'fullName', 'role', 'position', 'shopLocation', 'hourlyRate', 'avatarUrl', 'active', 'createdAt'])
+        && isValidId(data.id)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.role in ['admin', 'employee']
+        && data.position is string && data.position.size() >= 1 && data.position.size() <= 80
+        && data.shopLocation is string && data.shopLocation.size() >= 1 && data.shopLocation.size() <= 120
+        && data.active is bool
+        && (!('hourlyRate' in data) || (data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 500))
+        && (!('authUid' in data) || (data.authUid is string && data.authUid.size() <= 128))
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40));
+    }
+
+    function isValidEmployeePrivate(data) {
+      return data.keys().hasAll(['email'])
+        && data.keys().hasOnly(['email', 'phone', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidCutoff(data) {
+      return data.keys().hasAll(['id', 'label', 'startDate', 'endDate', 'status', 'dailyOvertimeThreshold'])
+        && data.keys().hasOnly(['id', 'label', 'startDate', 'endDate', 'status', 'dailyOvertimeThreshold', 'createdBy'])
+        && isValidId(data.id)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && isValidDateStr(data.startDate)
+        && isValidDateStr(data.endDate)
+        && data.status in ['open', 'closed']
+        && data.dailyOvertimeThreshold is number && data.dailyOvertimeThreshold >= 1 && data.dailyOvertimeThreshold <= 24
+        && (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128));
+    }
+
+    function isValidShift(data) {
+      return data.keys().hasAll(['id', 'date', 'name', 'startTime', 'endTime', 'shopLocation', 'cutoffId', 'assignedEmployeeIds', 'status'])
+        && data.keys().hasOnly(['id', 'date', 'name', 'startTime', 'endTime', 'shopLocation', 'cutoffId', 'assignedEmployeeIds', 'handoverInstructions', 'status', 'createdBy', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidDateStr(data.date)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidTimeStr(data.startTime)
+        && isValidTimeStr(data.endTime)
+        && data.shopLocation is string && data.shopLocation.size() >= 1 && data.shopLocation.size() <= 120
+        && isValidId(data.cutoffId)
+        && data.assignedEmployeeIds is list && data.assignedEmployeeIds.size() <= 20
+        && (data.assignedEmployeeIds.size() == 0 || data.assignedEmployeeIds[0] is string)
+        && data.status in ['scheduled', 'active', 'closed']
+        && (!('handoverInstructions' in data) || (data.handoverInstructions is string && data.handoverInstructions.size() <= 2000))
+        && (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['id', 'shiftId', 'cutoffId', 'employeeId', 'ownerUid', 'date', 'scheduledStart', 'scheduledEnd', 'totalHours', 'lateMinutes', 'overtimeHours', 'status'])
+        && data.keys().hasOnly(['id', 'shiftId', 'cutoffId', 'employeeId', 'ownerUid', 'date', 'scheduledStart', 'scheduledEnd', 'clockInAt', 'clockOutAt', 'clockInPhotoCaptured', 'clockOutPhotoCaptured', 'clockInCaptureSource', 'clockOutCaptureSource', 'totalHours', 'lateMinutes', 'overtimeHours', 'status'])
+        && isValidId(data.id)
+        && isValidId(data.shiftId)
+        && isValidId(data.cutoffId)
+        && isValidId(data.employeeId)
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && isValidDateStr(data.date)
+        && isValidTimeStr(data.scheduledStart)
+        && isValidTimeStr(data.scheduledEnd)
+        && data.totalHours is number && data.totalHours >= 0 && data.totalHours <= 24
+        && data.lateMinutes is number && data.lateMinutes >= 0 && data.lateMinutes <= 1440
+        && data.overtimeHours is number && data.overtimeHours >= 0 && data.overtimeHours <= 24
+        && data.status in ['clocked_in', 'completed', 'incomplete', 'absent']
+        && (!('clockInAt' in data) || (data.clockInAt is string && data.clockInAt.size() <= 40))
+        && (!('clockOutAt' in data) || (data.clockOutAt is string && data.clockOutAt.size() <= 40))
+        && (!('clockInPhotoCaptured' in data) || data.clockInPhotoCaptured is bool)
+        && (!('clockOutPhotoCaptured' in data) || data.clockOutPhotoCaptured is bool)
+        && (!('clockInCaptureSource' in data) || data.clockInCaptureSource in ['camera', 'upload', 'none'])
+        && (!('clockOutCaptureSource' in data) || data.clockOutCaptureSource in ['camera', 'upload', 'none']);
+    }
+
+    function isValidAttendancePhoto(data) {
+      return data.keys().hasAll(['attendanceId', 'ownerUid', 'kind', 'dataUrl', 'capturedAt'])
+        && data.keys().hasOnly(['attendanceId', 'ownerUid', 'kind', 'dataUrl', 'capturedAt'])
+        && isValidId(data.attendanceId)
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.kind in ['clock_in', 'clock_out']
+        && data.dataUrl is string && data.dataUrl.size() <= 90000
+        && data.capturedAt is string && data.capturedAt.size() <= 40;
+    }
+
+    function isValidCashRegister(data) {
+      return data.keys().hasAll(['id', 'shiftId', 'date', 'startingCash', 'acknowledged', 'expectedEndingCash', 'variance', 'status'])
+        && data.keys().hasOnly(['id', 'shiftId', 'date', 'startingCash', 'openingVarianceNote', 'setBy', 'acknowledged', 'acknowledgedBy', 'acknowledgedByUid', 'acknowledgedAt', 'actualEndingCash', 'expectedEndingCash', 'variance', 'discrepancyReason', 'countedBy', 'countedAt', 'status'])
+        && isValidId(data.id)
+        && isValidId(data.shiftId)
+        && isValidDateStr(data.date)
+        && data.startingCash is number && data.startingCash >= 0 && data.startingCash <= 100000
+        && (!('openingVarianceNote' in data) || (data.openingVarianceNote is string && data.openingVarianceNote.size() <= 600))
+        && data.acknowledged is bool
+        && data.expectedEndingCash is number && data.expectedEndingCash >= -100000 && data.expectedEndingCash <= 1000000
+        && data.variance is number && data.variance >= -100000 && data.variance <= 100000
+        && data.status in ['pending_ack', 'open', 'submitted', 'audited']
+        && (!('setBy' in data) || (data.setBy is string && data.setBy.size() <= 120))
+        && (!('acknowledgedBy' in data) || (data.acknowledgedBy is string && data.acknowledgedBy.size() <= 120))
+        && (!('acknowledgedByUid' in data) || (data.acknowledgedByUid is string && data.acknowledgedByUid.size() <= 128))
+        && (!('acknowledgedAt' in data) || (data.acknowledgedAt is string && data.acknowledgedAt.size() <= 40))
+        && (!('actualEndingCash' in data) || (data.actualEndingCash is number && data.actualEndingCash >= 0 && data.actualEndingCash <= 1000000))
+        && (!('discrepancyReason' in data) || (data.discrepancyReason is string && data.discrepancyReason.size() <= 1000))
+        && (!('countedBy' in data) || (data.countedBy is string && data.countedBy.size() <= 120))
+        && (!('countedAt' in data) || (data.countedAt is string && data.countedAt.size() <= 40));
+    }
+
+    function isValidCashTransaction(data) {
+      return data.keys().hasAll(['id', 'type', 'category', 'amount', 'recordedBy', 'recordedByUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'type', 'category', 'amount', 'note', 'recordedBy', 'recordedByUid', 'createdAt'])
+        && isValidId(data.id)
+        && data.type in ['in', 'out']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.amount is number && data.amount > 0 && data.amount <= 100000
+        && data.recordedBy is string && data.recordedBy.size() <= 120
+        && data.recordedByUid is string && data.recordedByUid.size() <= 128
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && (!('note' in data) || (data.note is string && data.note.size() <= 500));
+    }
+
+    function isValidShiftTask(data) {
+      return data.keys().hasAll(['id', 'shiftId', 'title', 'priority', 'assignedTo', 'proofRequired', 'status'])
+        && data.keys().hasOnly(['id', 'shiftId', 'title', 'instructions', 'phase', 'priority', 'assignedTo', 'deadline', 'proofRequired', 'proofNote', 'status', 'employeeNote', 'completedBy', 'completedAt', 'carriedOverFromShiftId'])
+        && isValidId(data.id)
+        && isValidId(data.shiftId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('phase' in data) || data.phase in ['opening', 'during', 'closing'])
+        && data.priority in ['normal', 'high', 'urgent']
+        && data.assignedTo is string && data.assignedTo.size() >= 1 && data.assignedTo.size() <= 128
+        && data.proofRequired is bool
+        && data.status in ['pending', 'completed', 'not_completed']
+        && (!('instructions' in data) || (data.instructions is string && data.instructions.size() <= 1000))
+        && (!('deadline' in data) || (data.deadline is string && data.deadline.size() <= 20))
+        && (!('proofNote' in data) || (data.proofNote is string && data.proofNote.size() <= 400))
+        && (!('employeeNote' in data) || (data.employeeNote is string && data.employeeNote.size() <= 800))
+        && (!('completedBy' in data) || (data.completedBy is string && data.completedBy.size() <= 120))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 40))
+        && (!('carriedOverFromShiftId' in data) || (data.carriedOverFromShiftId is string && data.carriedOverFromShiftId.size() <= 128));
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll(['id', 'channel', 'productName', 'quantity', 'estimatedPrice', 'status'])
+        && data.keys().hasOnly(['id', 'channel', 'productName', 'description', 'quantity', 'estimatedPrice', 'purchaseLink', 'assignedEmployeeId', 'shiftId', 'status', 'receiptRef', 'updatedBy', 'updatedAt'])
+        && isValidId(data.id)
+        && data.channel in ['online', 'in_store']
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 100000
+        && data.estimatedPrice is number && data.estimatedPrice >= 0 && data.estimatedPrice <= 500000
+        && data.status in ['pending', 'ordered', 'delivered', 'purchased', 'not_available']
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && (!('purchaseLink' in data) || (data.purchaseLink is string && data.purchaseLink.size() <= 500))
+        && (!('assignedEmployeeId' in data) || (data.assignedEmployeeId is string && data.assignedEmployeeId.size() <= 128))
+        && (!('shiftId' in data) || (data.shiftId is string && data.shiftId.size() <= 128))
+        && (!('receiptRef' in data) || (data.receiptRef is string && data.receiptRef.size() <= 300))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidClosingReport(data) {
+      return data.keys().hasAll(['id', 'shiftId', 'date', 'submittedBy', 'submittedByUid', 'submittedAt', 'startingCash', 'actualEndingCash', 'variance', 'approvalStatus'])
+        && data.keys().hasOnly(['id', 'shiftId', 'date', 'submittedBy', 'submittedByUid', 'submittedAt', 'completedTaskCount', 'pendingTaskCount', 'notCompletedTaskCount', 'onlineUpdatesSummary', 'inStoreUpdatesSummary', 'startingCash', 'totalCashIn', 'totalCashOut', 'actualEndingCash', 'variance', 'discrepancyReason', 'handoverNotes', 'clockOutVerifiedCount', 'isUndertime', 'isHalfDay', 'isOvertime', 'overtimeHours', 'computedOvertimePay', 'approvalStatus', 'reviewedBy'])
+        && isValidId(data.id)
+        && isValidId(data.shiftId)
+        && isValidDateStr(data.date)
+        && data.submittedBy is string && data.submittedBy.size() <= 120
+        && data.submittedByUid is string && data.submittedByUid.size() >= 1 && data.submittedByUid.size() <= 128
+        && data.submittedAt is string && data.submittedAt.size() <= 40
+        && data.startingCash is number && data.startingCash >= 0
+        && data.actualEndingCash is number && data.actualEndingCash >= 0
+        && data.variance is number
+        && data.approvalStatus in ['pending_review', 'approved', 'flagged']
+        && (!('discrepancyReason' in data) || (data.discrepancyReason is string && data.discrepancyReason.size() <= 1000))
+        && (!('handoverNotes' in data) || (data.handoverNotes is string && data.handoverNotes.size() <= 2000))
+        && (!('onlineUpdatesSummary' in data) || (data.onlineUpdatesSummary is string && data.onlineUpdatesSummary.size() <= 1000))
+        && (!('inStoreUpdatesSummary' in data) || (data.inStoreUpdatesSummary is string && data.inStoreUpdatesSummary.size() <= 1000))
+        && (!('isUndertime' in data) || data.isUndertime is bool)
+        && (!('isHalfDay' in data) || data.isHalfDay is bool)
+        && (!('isOvertime' in data) || data.isOvertime is bool)
+        && (!('overtimeHours' in data) || (data.overtimeHours is number && data.overtimeHours >= 0 && data.overtimeHours <= 24))
+        && (!('computedOvertimePay' in data) || (data.computedOvertimePay is number && data.computedOvertimePay >= 0 && data.computedOvertimePay <= 100000))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 120));
+    }
+
+    function isValidEmailLog(data) {
+      return data.keys().hasAll(['id', 'recipientEmail', 'subject', 'body', 'deliveryMode', 'sentAt'])
+        && data.keys().hasOnly(['id', 'recipientName', 'recipientEmail', 'subject', 'body', 'deliveryMode', 'shiftId', 'sentAt'])
+        && isValidId(data.id)
+        && data.recipientEmail is string && data.recipientEmail.size() <= 160
+        && data.subject is string && data.subject.size() <= 240
+        && data.body is string && data.body.size() <= 4000
+        && data.deliveryMode in ['smtp_sent', 'queued_local']
+        && data.sentAt is string && data.sentAt.size() <= 40
+        && (!('recipientName' in data) || (data.recipientName is string && data.recipientName.size() <= 120))
+        && (!('shiftId' in data) || (data.shiftId is string && data.shiftId.size() <= 128));
+    }
+
+    // Collection rules
+    match /admins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /employees/{employeeId} {
+      allow get: if isSignedIn() && isValidId(employeeId);
+      allow list: if isSignedIn() && resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(employeeId) && isValidEmployee(incoming());
+      allow update: if isAdmin() && isValidId(employeeId) && isValidEmployee(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(employeeId);
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isVerified() && isValidId(employeeId) && docId == 'info' && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/employees/$(employeeId)).data.authUid == request.auth.uid
+        );
+        allow create, update: if isAdmin() && isValidId(employeeId) && docId == 'info' && isValidEmployeePrivate(incoming());
+        allow delete: if isAdmin() && isValidId(employeeId) && docId == 'info';
+      }
+    }
+
+    match /cutoffs/{cutoffId} {
+      allow get: if isSignedIn() && isValidId(cutoffId);
+      allow list: if isSignedIn() && resource.data.status in ['open', 'closed'];
+      allow create: if isAdmin() && isValidId(cutoffId) && isValidCutoff(incoming());
+      allow update: if isAdmin() && isValidId(cutoffId) && isValidCutoff(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(cutoffId);
+    }
+
+    match /shifts/{shiftId} {
+      allow get: if isSignedIn() && isValidId(shiftId);
+      allow list: if isSignedIn() && resource.data.status in ['scheduled', 'active', 'closed'];
+      allow create: if isAdmin() && isValidId(shiftId) && isValidShift(incoming());
+      allow update: if isAdmin() && isValidId(shiftId) && isValidShift(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(shiftId);
+    }
+
+    match /attendance/{attendanceId} {
+      allow get: if isVerified() && isValidId(attendanceId) && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(attendanceId) && isValidAttendance(incoming())
+        && (isAdmin() || (incoming().ownerUid == request.auth.uid && incoming().status == 'clocked_in'))
+        && exists(/databases/$(database)/documents/shifts/$(incoming().shiftId));
+      allow update: if isVerified() && isValidId(attendanceId) && isValidAttendance(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().shiftId == existing().shiftId
+        && (
+          isAdmin() || (
+            existing().ownerUid == request.auth.uid &&
+            existing().status == 'clocked_in' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['clockOutAt', 'clockOutPhotoCaptured', 'clockOutCaptureSource', 'totalHours', 'overtimeHours', 'status'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(attendanceId);
+    }
+
+    match /attendancePhotos/{photoId} {
+      allow get: if isVerified() && isValidId(photoId) && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(photoId) && isValidAttendancePhoto(incoming())
+        && incoming().ownerUid == request.auth.uid;
+      allow update, delete: if isAdmin() && isValidId(photoId);
+    }
+
+    match /cashRegisters/{registerId} {
+      allow get: if isSignedIn() && isValidId(registerId);
+      allow list: if isSignedIn() && resource.data.status in ['pending_ack', 'open', 'submitted', 'audited'];
+      allow create: if isVerified() && isValidId(registerId) && isValidCashRegister(incoming())
+        && exists(/databases/$(database)/documents/shifts/$(incoming().shiftId));
+      allow update: if isVerified() && isValidId(registerId) && isValidCashRegister(incoming())
+        && incoming().id == existing().id
+        && incoming().shiftId == existing().shiftId
+        && (
+          isAdmin() || (
+            existing().status != 'audited' && (
+              // Action: Acknowledge starting cash
+              (existing().status == 'pending_ack'
+                && incoming().acknowledged == true
+                && incoming().startingCash == existing().startingCash
+                && incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'acknowledgedBy', 'acknowledgedByUid', 'acknowledgedAt', 'openingVarianceNote', 'status'])) ||
+              // Action: Update expected balance, opening variance note, or submit closing count
+              (incoming().startingCash == existing().startingCash
+                && incoming().diff(existing()).affectedKeys().hasOnly(['openingVarianceNote'])) ||
+              (existing().acknowledged == true
+                && incoming().startingCash == existing().startingCash
+                && incoming().diff(existing()).affectedKeys().hasOnly(['actualEndingCash', 'expectedEndingCash', 'variance', 'discrepancyReason', 'openingVarianceNote', 'countedBy', 'countedAt', 'status']))
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(registerId);
+
+      match /transactions/{txId} {
+        allow get: if isSignedIn() && isValidId(registerId) && isValidId(txId);
+        allow list: if isSignedIn() && resource.data.type in ['in', 'out'];
+        allow create: if isVerified() && isValidId(registerId) && isValidId(txId)
+          && isValidCashTransaction(incoming())
+          && incoming().recordedByUid == request.auth.uid
+          && exists(/databases/$(database)/documents/cashRegisters/$(registerId))
+          && get(/databases/$(database)/documents/cashRegisters/$(registerId)).data.status != 'audited';
+        allow update, delete: if isAdmin() && isValidId(registerId) && isValidId(txId);
+      }
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId);
+      allow list: if isSignedIn() && resource.data.status in ['pending', 'completed', 'not_completed'];
+      allow create: if isAdmin() && isValidId(taskId) && isValidShiftTask(incoming());
+      allow update: if isVerified() && isValidId(taskId) && isValidShiftTask(incoming())
+        && incoming().id == existing().id
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'employeeNote', 'proofNote', 'completedBy', 'completedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(taskId);
+    }
+
+    match /purchases/{purchaseId} {
+      allow get: if isSignedIn() && isValidId(purchaseId);
+      allow list: if isSignedIn() && resource.data.channel in ['online', 'in_store'];
+      allow create: if isAdmin() && isValidId(purchaseId) && isValidPurchase(incoming());
+      allow update: if isVerified() && isValidId(purchaseId) && isValidPurchase(incoming())
+        && incoming().id == existing().id
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'receiptRef', 'updatedBy', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(purchaseId);
+    }
+
+    match /closingReports/{reportId} {
+      allow get: if isVerified() && isValidId(reportId) && (isAdmin() || existing().submittedByUid == request.auth.uid);
+      allow list: if isVerified() && (isAdmin() || resource.data.submittedByUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(reportId) && isValidClosingReport(incoming())
+        && (isAdmin() || (incoming().submittedByUid == request.auth.uid && incoming().approvalStatus == 'pending_review'))
+        && exists(/databases/$(database)/documents/shifts/$(incoming().shiftId));
+      allow update: if isAdmin() && isValidId(reportId) && isValidClosingReport(incoming())
+        && incoming().id == existing().id
+        && incoming().shiftId == existing().shiftId;
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    match /emailLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin() && resource.data.deliveryMode in ['smtp_sent', 'queued_local'];
+      allow create: if isAdmin() && isValidId(logId) && isValidEmailLog(incoming());
+      allow update, delete: if isAdmin() && isValidId(logId);
+    }
+  }
+}

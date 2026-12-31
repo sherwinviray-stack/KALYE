@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Newsreader", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg: #222923;
+  --bg-deep: #1B211C;
+  --bg-surface: #2B332C;
+  --leather: #A3704C;
+  --leather-deep: #633F26;
+  --leather-highlight: #E2B588;
+  --parchment: #F2E9DC;
+  --parchment-sub: #D7CABB;
+  --ink: #261F1A;
+  --border-line: rgba(242, 233, 220, 0.12);
+  --border-paper: #D9CEBF;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    color: var(--parchment);
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+  }
+
+  button, input, select, textarea, option {
+    text-transform: uppercase;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    text-transform: uppercase;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: var(--leather);
+    color: #FFFFFF;
+  }
+}
+
+.user-name {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.workshop-backdrop {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 10% 20%, rgba(163, 112, 76, 0.08), transparent 45%),
+    radial-gradient(circle at 90% 80%, rgba(43, 51, 44, 0.8), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.06) 0px, rgba(0, 0, 0, 0.06) 2px, transparent 2px, transparent 12px);
+}
+
+.parchment-slip {
+  background-color: var(--parchment);
+  color: var(--ink);
+  border: 2px solid var(--border-paper);
+  box-shadow:
+    12px 14px 0 rgba(0, 0, 0, 0.3),
+    0 20px 40px rgba(0, 0, 0, 0.4);
+}
+
+.logo-diamond {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background: var(--leather);
+  border: 2px solid var(--parchment-sub);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+/* Smooth focus rings using saddle leather accent */
+:focus-visible {
+  outline: 2px solid var(--leather-highlight);
+  outline-offset: 2px;
+}
+
+/* Dark-surface native form controls */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85) sepia(0.15) saturate(0.8);
+}
+
+.parchment-slip input[type="date"]::-webkit-calendar-picker-indicator,
+.parchment-slip input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(215, 202, 187, 0.25);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(163, 112, 76, 0.55);
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #1f1a16 !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .payslip-print-area,
+  .payslip-print-area * {
+    visibility: visible !important;
+  }
+  .payslip-print-area {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: 1px solid #d9cebf !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

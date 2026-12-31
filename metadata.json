@@ -1,0 +1,6 @@
+{
+  "name": "ShiftLedger",
+  "description": "Retail shop management, weekly employee scheduling, photo-verified attendance, payroll cutoffs, cash register auditing, shift tasks, purchasing lists, and closing handovers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
