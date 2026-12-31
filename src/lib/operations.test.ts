@@ -33,7 +33,7 @@ const employees: Employee[] = [
     email: 'alex@shop.local',
     role: 'employee',
     position: 'Shift Lead',
-    shopLocation: 'Flagship Downtown',
+    shopLocation: 'Kalye Luma',
     hourlyRate: 24,
     active: true,
   },
@@ -43,7 +43,7 @@ const employees: Employee[] = [
     email: 'hana@shop.local',
     role: 'employee',
     position: 'Sales Associate',
-    shopLocation: 'Flagship Downtown',
+    shopLocation: 'Kalye Luma',
     hourlyRate: 21,
     active: true,
   },
@@ -55,7 +55,7 @@ const shift: Shift = {
   name: 'Morning Opening',
   startTime: '09:00',
   endTime: '17:00',
-  shopLocation: 'Flagship Downtown',
+  shopLocation: 'Kalye Luma',
   cutoffId: 'cut_1',
   assignedEmployeeIds: ['emp_1', 'emp_2'],
   handoverInstructions: 'Check coffee beans delivery.',
@@ -233,7 +233,7 @@ test('buildScheduleEmailPayload includes coworker names and location', () => {
     isUpdate: true,
   });
   assert.match(payload.subject, /Updated Shift Schedule/i);
-  assert.match(payload.body, /Flagship Downtown/);
+  assert.match(payload.body, /Kalye Luma/);
   assert.match(payload.body, /Hana Sato/);
   assert.match(payload.body, /09:00–17:00/);
 });
@@ -406,7 +406,7 @@ test('calculateClosingOvertimePay and aggregateCutoffReport include dailyRate an
     summary: alex,
     cutoff,
     logs: [],
-    shopLocation: 'Flagship Downtown',
+    shopLocation: 'Kalye Luma',
   });
   assert.match(email.subject, /PAYSLIP/i);
   assert.match(email.body, /DAILY RATE/i);

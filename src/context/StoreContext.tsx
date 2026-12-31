@@ -155,7 +155,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     purchases: [],
     closingReports: [],
     emailLogs: [],
-    activeLocation: 'Flagship Downtown',
+    activeLocation: 'Kalye Luma',
   });
   const [loadingCloud, setLoadingCloud] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -265,7 +265,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setCloudData((prev) => ({
           ...prev,
           employees: enriched,
-          activeLocation: enriched[0]?.shopLocation || 'Flagship Downtown',
+          activeLocation: enriched[0]?.shopLocation || 'Kalye Luma',
         }));
       }
     );
@@ -366,7 +366,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         email: firebaseUser.email || '',
         role: isFirebaseAdmin ? 'admin' : 'employee',
         position: isFirebaseAdmin ? 'Shop Manager' : 'Associate',
-        shopLocation: cloudData.activeLocation || 'Flagship Downtown',
+        shopLocation: cloudData.activeLocation || 'Kalye Luma',
         hourlyRate: isFirebaseAdmin ? 34 : 20,
         avatarUrl: firebaseUser.photoURL || undefined,
         active: true,
